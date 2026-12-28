@@ -238,6 +238,37 @@ function startQuiz() {
 
 const normKo = (s) => String(s || '').normalize('NFC').replace(/\s+/g, '');
 
+// 把较长的释义压缩成最凝练的几个意思（用于背单词卡片）
+function compactMeaning(raw, maxTokens = 5) {
+  let s = String(raw || '').replace(/\r/g, '\n').trim();
+  if (!s) return '';
+  s = s.replace(/[①-⑳]/g, '\u0001');
+  s = s.replace(/\d{1,2}\s*[\.、\)）](?!\d)/g, '\u0001');
+  const parts = s.split('\u0001').flatMap((x) => x.split(/[；;\n]+/)).map((x) => x.trim()).filter(Boolean);
+  const out = [];
+  for (const p of parts) {
+    let x = p.split(/[。\n]/)[0].trim();
+    const lm = x.match(/^([^：:]{1,8})[：:](.+)$/);
+    if (lm) {
+      const label = lm[1].replace(/[（(][^）)]*[）)]/g, '').trim();
+      if (label && label.length <= 4 && !/[、，,；;\/]/.test(label)) x = lm[2].trim();
+    }
+    x = x.split(/——|--|[：:]/)[0];
+    x = x.replace(/（[^）]*）|\([^)]*\)/g, '');
+    x = x.split(/[，,]/)[0];
+    if (/^(在|也|如|例如|比如|指|表示|用于|初学者|注意|另|与|和|作为|接在|常接|常与|常用|多用于|多指|一般)/.test(x)) continue;
+    for (let tk of x.split(/[、／/]/)) {
+      tk = tk.replace(/[“”"'‘’]/g, '').replace(/\s+/g, ' ').trim();
+      tk = tk.replace(/^(汉字词|依存名词|名词|动词|形容词|副词|前缀|后缀)/, '').trim();
+      if (!tk || /作为/.test(tk)) continue;
+      if (tk.length > 16) tk = tk.slice(0, 15) + '…';
+      if (!out.includes(tk)) out.push(tk);
+      if (out.length >= maxTokens) return out.join('、');
+    }
+  }
+  return out.join('、');
+}
+
 const RATE_BTN = {
   0: { cls: 'bad', label: '忘了' },
   1: { cls: 'warn', label: '模糊' },
@@ -255,9 +286,10 @@ function showRateButtons(grades) {
 
 function answerHtml(item) {
   const ex = (item.examples || [])[0];
+  const meaning = compactMeaning(item.meaning_zh) || item.meaning_zh || '';
   const rows = [];
   rows.push(`<div class="headline">${esc(item.korean)} <span class="muted small">${esc(item.pos || '')}</span></div>`);
-  rows.push(`<div>${esc(item.meaning_zh || '')}${item.meaning_en ? ` <span class="muted">/ ${esc(item.meaning_en)}</span>` : ''}</div>`);
+  rows.push(`<div>${esc(meaning)}${item.meaning_en ? ` <span class="muted">/ ${esc(item.meaning_en)}</span>` : ''}</div>`);
   if (ex) rows.push(`<div class="ex" style="margin-top:6px">${esc(ex.ko)}${ex.zh ? `<div class="zh">${esc(ex.zh)}</div>` : ''}</div>`);
   if (item.notes) rows.push(`<div class="muted small" style="margin-top:6px">${esc(item.notes)}</div>`);
   return `<div class="quiz-answer-box">${rows.join('')}</div>`;
@@ -281,7 +313,9 @@ function nextQuizCard() {
     $('#quiz-typing').classList.add('hidden');
     $('#quiz-reveal').classList.remove('hidden');
   } else {
-    $('#quiz-prompt').innerHTML = `<div class="meaning">${esc(item.meaning_zh || '(无释义)')}</div>${item.pos ? `<div class="sub">${esc(item.pos)}</div>` : ''}`;
+    const meaning = compactMeaning(item.meaning_zh) || item.meaning_zh || '(无释义)';
+    const sizeCls = meaning.length > 28 ? ' xlong' : (meaning.length > 16 ? ' long' : '');
+    $('#quiz-prompt').innerHTML = `<div class="meaning${sizeCls}">${esc(meaning)}</div>${item.pos ? `<div class="sub">${esc(item.pos)}</div>` : ''}`;
     $('#quiz-reveal').classList.add('hidden');
     $('#quiz-typing').classList.remove('hidden');
     const inp = $('#quiz-input');
