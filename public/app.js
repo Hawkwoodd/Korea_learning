@@ -198,6 +198,7 @@ function nextQuizCard() {
   q.direction = direction;
   q.shownAt = Date.now();
   q.answered = false;
+  q.awaitingRetry = false;
   $('#quiz-progress').textContent = `第 ${q.done + 1} 题（已完成 ${q.done}）`;
   $('#quiz-dir').textContent = direction === 'ko2zh' ? '韩 → 中' : '中 → 韩';
   if (direction === 'ko2zh') {
@@ -210,12 +211,14 @@ function nextQuizCard() {
     $('#quiz-typing').classList.remove('hidden');
     const inp = $('#quiz-input');
     inp.value = '';
+    inp.placeholder = '输入韩语单词';
     inp.focus();
   }
   $('#quiz-answer').classList.add('hidden');
   $('#quiz-answer').innerHTML = '';
   $('#quiz-rate').classList.add('hidden');
   $('#quiz-rate').innerHTML = '';
+  $('#quiz-next').classList.add('hidden');
 }
 
 function revealQuiz() {
@@ -228,32 +231,62 @@ function revealQuiz() {
   showRateButtons([0, 1, 2, 3]);
 }
 
-function checkTyped() {
+function showNextButton() {
+  const next = $('#quiz-next');
+  next.textContent = '下一题';
+  next.classList.remove('hidden');
+}
+
+async function checkTyped() {
   const q = state.quiz;
-  if (!q || !q.current || q.answered) return;
+  if (!q || !q.current) return;
   const raw = $('#quiz-input').value;
   if (!raw.trim()) {
     toast('先输入韩语单词');
     $('#quiz-input').focus();
     return;
   }
+  // 答错后的重写：不限次数，写对才能进入下一题（不重复记录）
+  if (q.answered) {
+    if (!q.awaitingRetry) return;
+    if (normKo(raw) !== normKo(q.current.korean)) {
+      toast('还没写对，照着上面的正确答案再写一遍');
+      const inp = $('#quiz-input');
+      inp.value = '';
+      inp.focus();
+      return;
+    }
+    q.awaitingRetry = false;
+    $('#quiz-typing').classList.add('hidden');
+    $('#quiz-answer').insertAdjacentHTML('beforeend', '<div class="quiz-feedback ok">✓ 写对了</div>');
+    showNextButton();
+    return;
+  }
   q.answered = true;
   const ok = normKo(raw) === normKo(q.current.korean);
-  $('#quiz-typing').classList.add('hidden');
-  const fb = ok
-    ? '<div class="quiz-feedback ok">✓ 正确</div>'
-    : `<div class="quiz-feedback bad">✗ 你写的是：${esc(raw.trim())}，正确答案：<b>${esc(q.current.korean)}</b></div>`;
-  $('#quiz-answer').innerHTML = fb + answerHtml(q.current);
-  $('#quiz-answer').classList.remove('hidden');
-  showRateButtons(ok ? [2, 3] : [0, 1]);
+  if (ok) {
+    $('#quiz-typing').classList.add('hidden');
+    $('#quiz-answer').innerHTML = `<div class="quiz-feedback ok">✓ 正确（已记为「记得」）</div>${answerHtml(q.current)}`;
+    $('#quiz-answer').classList.remove('hidden');
+    await recordGrade(2);
+    showNextButton();
+  } else {
+    $('#quiz-answer').innerHTML = `<div class="quiz-feedback bad">✗ 你写的是：${esc(raw.trim())}，正确答案：<b>${esc(q.current.korean)}</b><span class="small">已记为「忘了」，稍后会再考一次。请照着正确答案再写一遍。</span></div>${answerHtml(q.current)}`;
+    $('#quiz-answer').classList.remove('hidden');
+    await recordGrade(0);
+    q.awaitingRetry = true;
+    const inp = $('#quiz-input');
+    inp.value = '';
+    inp.placeholder = '照着正确答案再写一遍';
+    inp.focus();
+  }
 }
 
-async function rateQuiz(grade) {
+async function recordGrade(grade) {
   const q = state.quiz;
   if (!q || !q.current) return;
   const item = q.current;
   const ms = Date.now() - q.shownAt;
-  $('#quiz-rate').classList.add('hidden');
   try {
     await api('/api/review', { method: 'POST', body: { wordId: item.id, grade, ms, scope: q.scope, direction: q.direction } });
   } catch (e) { toast(e.message); }
@@ -264,6 +297,13 @@ async function rateQuiz(grade) {
     q.queue.push(item);
     toast('忘了的词稍后会再考一次');
   }
+}
+
+async function rateQuiz(grade) {
+  const q = state.quiz;
+  if (!q || !q.current) return;
+  $('#quiz-rate').classList.add('hidden');
+  await recordGrade(grade);
   nextQuizCard();
 }
 
@@ -720,6 +760,7 @@ function bindEvents() {
   document.querySelectorAll('#nav button').forEach((b) => { b.onclick = () => switchTab(b.dataset.tab); });
   $('#quiz-start').onclick = startQuiz;
   $('#quiz-reveal').onclick = revealQuiz;
+  $('#quiz-next').onclick = () => nextQuizCard();
   $('#quiz-check').onclick = checkTyped;
   $('#quiz-input').addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.isComposing) {

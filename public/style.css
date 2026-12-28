@@ -253,6 +253,7 @@ button.easy { color: #1971c2; border-color: #c5e4fb; background: #f0f8ff; }
 .quiz-feedback { font-size: 15px; font-weight: 700; border-radius: 12px; padding: 10px 12px; margin: 10px 0 0; text-align: center; }
 .quiz-feedback.ok { background: #e6f7ea; color: var(--green); }
 .quiz-feedback.bad { background: #fff5f5; color: var(--red); }
+.quiz-feedback .small { display: block; font-weight: 500; margin-top: 4px; }
 .quiz-answer-box {
   background: #f8f9fd;
   border-radius: 14px;
