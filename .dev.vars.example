@@ -1,0 +1,6 @@
+# 复制为 .dev.vars 并填入真实值
+DEEPSEEK_API_KEY=REPLACE_ME
+# 线上 Worker 地址（例如 https://xxx.workers.dev），脚本通过它调用线上接口；不要写进代码/文档
+WORKER_URL=REPLACE_ME
+# 手机端登录口令
+APP_PASSCODE=REPLACE_ME

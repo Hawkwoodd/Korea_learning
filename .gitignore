@@ -1,0 +1,10 @@
+node_modules/
+.dev.vars
+.env.local
+/.wrangler/
+.config/
+backup/
+*.tmp
+data/*.tmp
+data/
+words.txt

@@ -1,0 +1,9 @@
+{
+  "level": "1급",
+  "source": "성균 한국어 1",
+  "models": {
+    "word": "deepseek-chat",
+    "essay": "deepseek-chat",
+    "grammar": "deepseek-chat"
+  }
+}

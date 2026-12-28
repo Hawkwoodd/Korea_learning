@@ -1,0 +1,21 @@
+name = "korea-learning"
+main = "worker/index.mjs"
+compatibility_date = "2026-12-01"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
+
+[vars]
+LEVEL = "1급"
+SOURCE = "성균 한국어 1"
+MODEL_CHAT = "deepseek-chat"
+MODEL_ESSAY = "deepseek-chat"
+MODEL_GRAMMAR = "deepseek-chat"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "korea-learning"
+database_id = "06dffc6f-2bf3-4b3f-bf3a-24b6c7fc9491"
+migrations_dir = "migrations"

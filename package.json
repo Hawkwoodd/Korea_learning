@@ -1,0 +1,14 @@
+{
+  "name": "korea-learning",
+  "private": true,
+  "version": "0.1.0",
+  "description": "韩语学习辅助工具（《성균 한국어 1》）",
+  "type": "module",
+  "scripts": {
+    "ko": "node scripts/ko.mjs",
+    "test": "node --test tests/"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="韩语学习" />
+  <meta name="theme-color" content="#3b5bdb" />
+  <meta name="format-detection" content="telephone=no" />
+  <title>韩语学习</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="/icon-180.png" />
+  <link rel="stylesheet" href="/style.css?v=3" />
+</head>
+<body>
+  <!-- 登录 -->
+  <div id="login" class="screen hidden">
+    <div class="login-box">
+      <div class="login-logo">한</div>
+      <h1>韩语学习</h1>
+      <p class="muted small">单词 · 作文 · 语法 · AI 对话<br />口令只在本次会话保存，关闭后自动清除</p>
+      <input id="pass-input" type="password" inputmode="text" autocomplete="off" autocapitalize="off" placeholder="输入登录口令" />
+      <button id="login-btn" class="primary big">进入</button>
+      <p id="login-msg" class="error"></p>
+    </div>
+  </div>
+
+  <!-- 主界面 -->
+  <div id="app" class="hidden">
+    <header>
+      <div class="header-inner">
+        <span class="title">韩语学习</span>
+        <span id="due-badge" class="badge"></span>
+      </div>
+    </header>
+
+    <main>
+      <!-- 复习 -->
+      <section id="tab-quiz" class="tab">
+        <div class="card" id="quiz-setup">
+          <div class="today-box">
+            <div class="today-item"><b id="quiz-today-studied">-</b><span>今日已学（词）</span></div>
+            <div class="today-item"><b id="quiz-today-due">-</b><span>需复习（词）</span></div>
+            <div class="today-item"><b id="quiz-today-total">-</b><span>词库总数</span></div>
+          </div>
+          <p id="quiz-today-detail" class="muted small today-detail"></p>
+          <div class="field-row">
+            <label>范围
+              <select id="quiz-scope">
+                <option value="due">今天到期</option>
+                <option value="wrong">错过的词</option>
+                <option value="new">新词</option>
+                <option value="all">全部单词</option>
+                <option value="hard">难词</option>
+              </select>
+            </label>
+            <label>题量
+              <select id="quiz-limit">
+                <option>10</option>
+                <option selected>20</option>
+                <option>30</option>
+                <option>50</option>
+              </select>
+            </label>
+          </div>
+          <button id="quiz-start" class="primary big">开始测试</button>
+          <p id="quiz-msg" class="muted small center"></p>
+        </div>
+
+        <div class="card hidden" id="quiz-card">
+          <div class="quiz-top">
+            <span id="quiz-progress" class="muted small"></span>
+            <span id="quiz-dir" class="tag"></span>
+          </div>
+          <div id="quiz-prompt" class="quiz-prompt"></div>
+          <button id="quiz-reveal" class="primary big">显示答案</button>
+          <div id="quiz-answer" class="hidden"></div>
+          <div id="quiz-rate" class="rate hidden">
+            <button data-grade="0" class="bad">忘了</button>
+            <button data-grade="1" class="warn">模糊</button>
+            <button data-grade="2" class="good">记得</button>
+            <button data-grade="3" class="easy">简单</button>
+          </div>
+        </div>
+
+        <div class="card hidden" id="quiz-done"></div>
+      </section>
+
+      <!-- 查词 -->
+      <section id="tab-lookup" class="tab hidden">
+        <div class="card">
+          <div class="row">
+            <input id="lookup-input" lang="ko" autocapitalize="off" autocomplete="off" autocorrect="off" placeholder="输入韩语词 / 网络用语 / 变形" />
+            <button id="lookup-btn" class="primary">查询</button>
+          </div>
+          <p class="muted small hint">支持标准词、变形、网络用语（如 ㅇㅈ、ㅋㅋㅋ）。每次查询调用一次 DeepSeek（几分钱以内）。</p>
+          <p id="lookup-msg" class="muted small"></p>
+        </div>
+        <div id="lookup-result"></div>
+      </section>
+
+      <!-- 词库 -->
+      <section id="tab-words" class="tab hidden">
+        <div class="card">
+          <div class="search-wrap">
+            <span class="search-ico">🔍</span>
+            <input id="words-search" type="search" placeholder="在词库里搜索：韩语 / 中文 / 词性" autocomplete="off" autocapitalize="off" autocorrect="off" />
+          </div>
+          <div class="row filter-row">
+            <select id="words-scope">
+              <option value="all">全部</option>
+              <option value="due">到期</option>
+              <option value="wrong">错过的词</option>
+              <option value="new">新词</option>
+              <option value="hard">难词</option>
+            </select>
+            <button id="words-refresh" class="ghost">刷新</button>
+            <span id="words-count" class="muted small"></span>
+          </div>
+        </div>
+        <div id="words-list"></div>
+      </section>
+
+      <!-- 作文 -->
+      <section id="tab-essay" class="tab hidden">
+        <div class="card">
+          <input id="essay-title" placeholder="题目（可选）" />
+          <textarea id="essay-text" rows="5" lang="ko" autocapitalize="off" autocomplete="off" autocorrect="off" placeholder="粘贴或输入韩语作文…"></textarea>
+          <button id="essay-save" class="primary big">保存作文</button>
+          <p id="essay-msg" class="muted small"></p>
+        </div>
+        <div id="essay-detail"></div>
+        <div id="essay-list"></div>
+      </section>
+
+      <!-- AI 聊天 -->
+      <section id="tab-chat" class="tab hidden">
+        <div class="card chat-head">
+          <div class="item-flex">
+            <div>
+              <b>AI 韩语助手</b>
+              <div class="muted small">语法区别、词汇辨析、翻译、改写句子，想问什么都可以。<br />对话不保存，关闭页面即清空。</div>
+            </div>
+            <button id="chat-clear" class="ghost small-btn">清空</button>
+          </div>
+        </div>
+        <div id="chat-messages" class="chat-messages"></div>
+        <div class="quick-chips" id="chat-chips">
+          <button class="chip-btn" data-q="解释一下这个语法：">解释语法</button>
+          <button class="chip-btn" data-q="帮我翻译这句话：">翻译句子</button>
+          <button class="chip-btn" data-q="这两个有什么区别？">词义辨析</button>
+          <button class="chip-btn" data-q="帮我改得更自然：">改写句子</button>
+        </div>
+        <div class="chat-input-row">
+          <textarea id="chat-input" rows="1" lang="ko" enterkeyhint="send" placeholder="问点什么… 如：-고 싶다 和 -고 싶어하다 的区别"></textarea>
+          <button id="chat-send" class="primary send-btn">发送</button>
+        </div>
+      </section>
+
+      <!-- 更多：语法 / 统计 / 退出 -->
+      <section id="tab-more" class="tab hidden">
+        <div class="card">
+          <h3>语法查询</h3>
+          <div class="row">
+            <input id="grammar-input" lang="ko" autocapitalize="off" autocomplete="off" autocorrect="off" placeholder="输入语法点或一句话，如 밥을 먹고 싶어요" />
+            <button id="grammar-add" class="primary">查询</button>
+          </div>
+          <p class="muted small hint">输入语法点或一句韩语，AI 会找出其中的语法点并解释。要把单词/语法加入学习库，在「AI」聊天页点回答下方的候选词条即可。</p>
+          <p id="grammar-msg" class="muted small"></p>
+          <div id="grammar-result"></div>
+        </div>
+
+        <div class="card">
+          <h3>学习统计</h3>
+          <div id="stats-box" class="muted small">加载中…</div>
+        </div>
+
+        <div class="card">
+          <button id="logout" class="bad">退出登录（清除本机口令）</button>
+          <p class="muted small hint">口令只保存在本次页面会话（sessionStorage）中，关闭页面或 App 后自动清除；学习数据都存在云端，不会保存到手机上。</p>
+        </div>
+      </section>
+    </main>
+
+    <nav id="nav">
+      <button data-tab="quiz" class="active"><span class="nav-ico">📖</span><span>复习</span></button>
+      <button data-tab="lookup"><span class="nav-ico">🔍</span><span>查词</span></button>
+      <button data-tab="words"><span class="nav-ico">📚</span><span>词库</span></button>
+      <button data-tab="essay"><span class="nav-ico">✍️</span><span>作文</span></button>
+      <button data-tab="chat"><span class="nav-ico">💬</span><span>AI</span></button>
+      <button data-tab="more"><span class="nav-ico">⚙️</span><span>更多</span></button>
+    </nav>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/app.js?v=3"></script>
+</body>
+</html>
