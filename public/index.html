@@ -12,7 +12,7 @@
   <title>韩语学习</title>
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="apple-touch-icon" href="/icon-180.png" />
-  <link rel="stylesheet" href="/style.css?v=3" />
+  <link rel="stylesheet" href="/style.css?v=4" />
 </head>
 <body>
   <!-- 登录 -->
@@ -58,10 +58,19 @@
             </label>
             <label>题量
               <select id="quiz-limit">
-                <option>10</option>
-                <option selected>20</option>
-                <option>30</option>
-                <option>50</option>
+                <option value="10">10</option>
+                <option value="20" selected>20</option>
+                <option value="30">30</option>
+                <option value="50">50</option>
+                <option value="100">100</option>
+                <option value="0">全部</option>
+              </select>
+            </label>
+            <label>方式
+              <select id="quiz-mode">
+                <option value="zh2ko" selected>看中文写韩语</option>
+                <option value="ko2zh">看韩语想中文</option>
+                <option value="mixed">混合</option>
               </select>
             </label>
           </div>
@@ -75,14 +84,13 @@
             <span id="quiz-dir" class="tag"></span>
           </div>
           <div id="quiz-prompt" class="quiz-prompt"></div>
+          <div id="quiz-typing" class="quiz-typing hidden">
+            <input id="quiz-input" lang="ko" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="输入韩语单词" />
+            <button id="quiz-check" class="primary big">检查</button>
+          </div>
           <button id="quiz-reveal" class="primary big">显示答案</button>
           <div id="quiz-answer" class="hidden"></div>
-          <div id="quiz-rate" class="rate hidden">
-            <button data-grade="0" class="bad">忘了</button>
-            <button data-grade="1" class="warn">模糊</button>
-            <button data-grade="2" class="good">记得</button>
-            <button data-grade="3" class="easy">简单</button>
-          </div>
+          <div id="quiz-rate" class="rate hidden"></div>
         </div>
 
         <div class="card hidden" id="quiz-done"></div>
@@ -195,6 +203,6 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
-  <script src="/app.js?v=3"></script>
+  <script src="/app.js?v=4"></script>
 </body>
 </html>

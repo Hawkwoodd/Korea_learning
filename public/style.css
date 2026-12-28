@@ -248,6 +248,11 @@ button.easy { color: #1971c2; border-color: #c5e4fb; background: #f0f8ff; }
   letter-spacing: 0.3px;
 }
 .quiz-prompt .sub { font-size: 15px; font-weight: 400; color: var(--muted); margin-top: 8px; letter-spacing: 0; }
+.quiz-prompt .meaning { font-size: 26px; line-height: 1.35; }
+.quiz-typing input { width: 100%; font-size: 20px; text-align: center; padding: 13px; margin-top: 0; }
+.quiz-feedback { font-size: 15px; font-weight: 700; border-radius: 12px; padding: 10px 12px; margin: 10px 0 0; text-align: center; }
+.quiz-feedback.ok { background: #e6f7ea; color: var(--green); }
+.quiz-feedback.bad { background: #fff5f5; color: var(--red); }
 .quiz-answer-box {
   background: #f8f9fd;
   border-radius: 14px;

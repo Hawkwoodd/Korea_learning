@@ -142,6 +142,7 @@ function switchTab(name) {
 function startQuiz() {
   const scope = $('#quiz-scope').value;
   const limit = Number($('#quiz-limit').value);
+  const mode = $('#quiz-mode').value;
   const msg = $('#quiz-msg');
   msg.textContent = '加载中…';
   api(`/api/queue?scope=${encodeURIComponent(scope)}&limit=${limit}`).then((data) => {
@@ -151,8 +152,8 @@ function startQuiz() {
     }
     msg.textContent = '';
     state.quiz = {
-      scope, queue: data.items, done: 0, correct: 0,
-      startedAt: Date.now(), requeued: {}, current: null, direction: '', shownAt: 0,
+      scope, mode, queue: data.items, done: 0, correct: 0,
+      startedAt: Date.now(), requeued: {}, current: null, direction: '', shownAt: 0, answered: false,
     };
     $('#quiz-setup').classList.add('hidden');
     $('#quiz-done').classList.add('hidden');
@@ -161,38 +162,90 @@ function startQuiz() {
   }).catch((e) => { msg.textContent = e.message; });
 }
 
-function nextQuizCard() {
-  const q = state.quiz;
-  if (!q || !q.queue.length) return finishQuiz();
-  const item = q.queue.shift();
-  const direction = Math.random() < 0.5 ? 'ko2zh' : 'zh2ko';
-  q.current = item;
-  q.direction = direction;
-  q.shownAt = Date.now();
-  $('#quiz-progress').textContent = `第 ${q.done + 1} 题（已完成 ${q.done}）`;
-  $('#quiz-dir').textContent = direction === 'ko2zh' ? '韩 → 中' : '中 → 韩';
-  $('#quiz-prompt').innerHTML = direction === 'ko2zh'
-    ? `<div>${esc(item.korean)}</div>`
-    : `<div>${esc(item.meaning_zh || '(无释义)')}</div><div class="sub">${esc(item.pos || '')}</div>`;
-  $('#quiz-answer').classList.add('hidden');
-  $('#quiz-answer').innerHTML = '';
-  $('#quiz-rate').classList.add('hidden');
-  $('#quiz-reveal').classList.remove('hidden');
+const normKo = (s) => String(s || '').normalize('NFC').replace(/\s+/g, '');
+
+const RATE_BTN = {
+  0: { cls: 'bad', label: '忘了' },
+  1: { cls: 'warn', label: '模糊' },
+  2: { cls: 'good', label: '记得' },
+  3: { cls: 'easy', label: '简单' },
+};
+
+function showRateButtons(grades) {
+  const box = $('#quiz-rate');
+  box.innerHTML = grades.map((g) => `<button data-grade="${g}" class="${RATE_BTN[g].cls}">${RATE_BTN[g].label}</button>`).join('');
+  box.style.gridTemplateColumns = `repeat(${grades.length}, 1fr)`;
+  box.classList.remove('hidden');
+  box.querySelectorAll('button').forEach((b) => { b.onclick = () => rateQuiz(Number(b.dataset.grade)); });
 }
 
-function revealQuiz() {
-  const q = state.quiz;
-  const item = q.current;
+function answerHtml(item) {
   const ex = (item.examples || [])[0];
   const rows = [];
   rows.push(`<div class="headline">${esc(item.korean)} <span class="muted small">${esc(item.pos || '')}</span></div>`);
   rows.push(`<div>${esc(item.meaning_zh || '')}${item.meaning_en ? ` <span class="muted">/ ${esc(item.meaning_en)}</span>` : ''}</div>`);
   if (ex) rows.push(`<div class="ex" style="margin-top:6px">${esc(ex.ko)}${ex.zh ? `<div class="zh">${esc(ex.zh)}</div>` : ''}</div>`);
   if (item.notes) rows.push(`<div class="muted small" style="margin-top:6px">${esc(item.notes)}</div>`);
-  $('#quiz-answer').innerHTML = `<div class="quiz-answer-box">${rows.join('')}</div>`;
-  $('#quiz-answer').classList.remove('hidden');
+  return `<div class="quiz-answer-box">${rows.join('')}</div>`;
+}
+
+function nextQuizCard() {
+  const q = state.quiz;
+  if (!q || !q.queue.length) return finishQuiz();
+  const item = q.queue.shift();
+  const direction = q.mode === 'mixed' ? (Math.random() < 0.5 ? 'ko2zh' : 'zh2ko') : q.mode;
+  q.current = item;
+  q.direction = direction;
+  q.shownAt = Date.now();
+  q.answered = false;
+  $('#quiz-progress').textContent = `第 ${q.done + 1} 题（已完成 ${q.done}）`;
+  $('#quiz-dir').textContent = direction === 'ko2zh' ? '韩 → 中' : '中 → 韩';
+  if (direction === 'ko2zh') {
+    $('#quiz-prompt').innerHTML = `<div>${esc(item.korean)}</div>`;
+    $('#quiz-typing').classList.add('hidden');
+    $('#quiz-reveal').classList.remove('hidden');
+  } else {
+    $('#quiz-prompt').innerHTML = `<div class="meaning">${esc(item.meaning_zh || '(无释义)')}</div>${item.pos ? `<div class="sub">${esc(item.pos)}</div>` : ''}`;
+    $('#quiz-reveal').classList.add('hidden');
+    $('#quiz-typing').classList.remove('hidden');
+    const inp = $('#quiz-input');
+    inp.value = '';
+    inp.focus();
+  }
+  $('#quiz-answer').classList.add('hidden');
+  $('#quiz-answer').innerHTML = '';
+  $('#quiz-rate').classList.add('hidden');
+  $('#quiz-rate').innerHTML = '';
+}
+
+function revealQuiz() {
+  const q = state.quiz;
+  if (!q || !q.current || q.answered) return;
+  q.answered = true;
   $('#quiz-reveal').classList.add('hidden');
-  $('#quiz-rate').classList.remove('hidden');
+  $('#quiz-answer').innerHTML = answerHtml(q.current);
+  $('#quiz-answer').classList.remove('hidden');
+  showRateButtons([0, 1, 2, 3]);
+}
+
+function checkTyped() {
+  const q = state.quiz;
+  if (!q || !q.current || q.answered) return;
+  const raw = $('#quiz-input').value;
+  if (!raw.trim()) {
+    toast('先输入韩语单词');
+    $('#quiz-input').focus();
+    return;
+  }
+  q.answered = true;
+  const ok = normKo(raw) === normKo(q.current.korean);
+  $('#quiz-typing').classList.add('hidden');
+  const fb = ok
+    ? '<div class="quiz-feedback ok">✓ 正确</div>'
+    : `<div class="quiz-feedback bad">✗ 你写的是：${esc(raw.trim())}，正确答案：<b>${esc(q.current.korean)}</b></div>`;
+  $('#quiz-answer').innerHTML = fb + answerHtml(q.current);
+  $('#quiz-answer').classList.remove('hidden');
+  showRateButtons(ok ? [2, 3] : [0, 1]);
 }
 
 async function rateQuiz(grade) {
@@ -667,7 +720,13 @@ function bindEvents() {
   document.querySelectorAll('#nav button').forEach((b) => { b.onclick = () => switchTab(b.dataset.tab); });
   $('#quiz-start').onclick = startQuiz;
   $('#quiz-reveal').onclick = revealQuiz;
-  document.querySelectorAll('#quiz-rate button').forEach((b) => { b.onclick = () => rateQuiz(Number(b.dataset.grade)); });
+  $('#quiz-check').onclick = checkTyped;
+  $('#quiz-input').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.isComposing) {
+      e.preventDefault();
+      checkTyped();
+    }
+  });
   $('#lookup-btn').onclick = doLookup;
   $('#lookup-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') doLookup(); });
   $('#words-refresh').onclick = loadWords;
