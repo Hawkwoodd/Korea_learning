@@ -186,6 +186,12 @@ async function handleSaveWord(env, body) {
   return { saved: { id, korean } };
 }
 
+const queueItem = (w) => ({
+  id: w.id, korean: w.korean, pos: w.pos, meaning_zh: w.meaning_zh, meaning_en: w.meaning_en,
+  hanja: w.hanja, conjugation: w.conjugation, notes: w.notes, examples: w.examples,
+  stats: w.stats, srs: { state: w.srs.state, due: w.srs.due },
+});
+
 async function handleQueue(env, url) {
   const scope = url.searchParams.get('scope') || 'due';
   const limit = Number(url.searchParams.get('limit') || 20);
@@ -196,14 +202,62 @@ async function handleQueue(env, url) {
   } catch (e) {
     throw new HttpError(e.message, 400);
   }
+  return { scope, items: items.map(queueItem) };
+}
+
+// 背单词中途退出/关闭后的续背进度，存在 meta 表 key = quiz_state
+const QUIZ_STATE_KEY = 'quiz_state';
+
+async function handleQuizStateGet(env) {
+  const row = await dbFirst(env, 'SELECT value FROM meta WHERE key = ?', QUIZ_STATE_KEY);
+  if (!row) return { state: null };
+  const saved = parseJson(row.value, null);
+  if (!saved || !Array.isArray(saved.queueIds)) return { state: null };
+  const byId = new Map((await loadWords(env)).map((w) => [w.id, w]));
+  const items = saved.queueIds.map((id) => byId.get(id)).filter(Boolean).map(queueItem);
+  if (!items.length) return { state: null };
   return {
-    scope,
-    items: items.map((w) => ({
-      id: w.id, korean: w.korean, pos: w.pos, meaning_zh: w.meaning_zh, meaning_en: w.meaning_en,
-      hanja: w.hanja, conjugation: w.conjugation, notes: w.notes, examples: w.examples,
-      stats: w.stats, srs: { state: w.srs.state, due: w.srs.due },
-    })),
+    state: {
+      scope: String(saved.scope || 'due'),
+      mode: String(saved.mode || 'zh2ko'),
+      done: Number(saved.done) || 0,
+      correct: Number(saved.correct) || 0,
+      startedAt: saved.startedAt || null,
+      requeued: saved.requeued && typeof saved.requeued === 'object' ? saved.requeued : {},
+      savedAt: saved.savedAt || null,
+      items,
+    },
   };
+}
+
+async function handleQuizStatePut(env, body) {
+  const s = body.state;
+  if (!s || typeof s !== 'object') throw new HttpError('缺少 state');
+  const queueIds = Array.isArray(s.queueIds) ? s.queueIds.map(String).filter(Boolean).slice(0, 5000) : [];
+  const requeued = {};
+  if (s.requeued && typeof s.requeued === 'object') {
+    for (const k of Object.keys(s.requeued).slice(0, 5000)) requeued[k] = true;
+  }
+  const rec = {
+    scope: String(s.scope || 'due'),
+    mode: String(s.mode || 'zh2ko'),
+    queueIds,
+    done: Number(s.done) || 0,
+    correct: Number(s.correct) || 0,
+    startedAt: s.startedAt || null,
+    requeued,
+    savedAt: new Date().toISOString(),
+  };
+  await env.DB.prepare(
+    `INSERT INTO meta (key, value) VALUES (?, ?)
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+  ).bind(QUIZ_STATE_KEY, JSON.stringify(rec)).run();
+  return { ok: true };
+}
+
+async function handleQuizStateDelete(env) {
+  await env.DB.prepare('DELETE FROM meta WHERE key = ?').bind(QUIZ_STATE_KEY).run();
+  return { ok: true };
 }
 
 async function handleReview(env, body) {
@@ -499,6 +553,9 @@ async function route(request, env, url) {
   if (method === 'POST' && path === '/api/words') return json(await handleSaveWord(env, body));
 
   if (method === 'GET' && path === '/api/queue') return json(await handleQueue(env, url));
+  if (method === 'GET' && path === '/api/quiz-state') return json(await handleQuizStateGet(env));
+  if (method === 'PUT' && path === '/api/quiz-state') return json(await handleQuizStatePut(env, body));
+  if (method === 'DELETE' && path === '/api/quiz-state') return json(await handleQuizStateDelete(env));
   if (method === 'POST' && path === '/api/review') return json(await handleReview(env, body));
   if (method === 'POST' && path === '/api/session') return json(await handleSession(env, body));
 

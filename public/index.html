@@ -12,7 +12,7 @@
   <title>韩语学习</title>
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="apple-touch-icon" href="/icon-180.png" />
-  <link rel="stylesheet" href="/style.css?v=5" />
+  <link rel="stylesheet" href="/style.css?v=6" />
 </head>
 <body>
   <!-- 登录 -->
@@ -74,6 +74,7 @@
               </select>
             </label>
           </div>
+          <div id="quiz-resume" class="quiz-resume hidden"></div>
           <button id="quiz-start" class="primary big">开始测试</button>
           <p id="quiz-msg" class="muted small center"></p>
         </div>
@@ -81,7 +82,10 @@
         <div class="card hidden" id="quiz-card">
           <div class="quiz-top">
             <span id="quiz-progress" class="muted small"></span>
-            <span id="quiz-dir" class="tag"></span>
+            <span class="quiz-top-right">
+              <span id="quiz-dir" class="tag"></span>
+              <button id="quiz-exit" class="small-btn ghost">退出</button>
+            </span>
           </div>
           <div id="quiz-prompt" class="quiz-prompt"></div>
           <div id="quiz-typing" class="quiz-typing hidden">
@@ -204,6 +208,6 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
-  <script src="/app.js?v=5"></script>
+  <script src="/app.js?v=6"></script>
 </body>
 </html>

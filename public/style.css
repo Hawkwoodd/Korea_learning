@@ -231,6 +231,19 @@ button.easy { color: #1971c2; border-color: #c5e4fb; background: #f0f8ff; }
 .today-detail { margin: 0 0 14px; text-align: center; }
 
 .quiz-top { display: flex; justify-content: space-between; align-items: center; font-size: 13px; margin-bottom: 8px; }
+.quiz-top-right { display: flex; align-items: center; gap: 8px; }
+.quiz-resume {
+  background: linear-gradient(160deg, #f3f6ff, #eef2ff);
+  border-radius: 14px;
+  padding: 12px 14px;
+  margin-bottom: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.quiz-resume .resume-info { line-height: 1.5; }
+.quiz-resume .resume-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.quiz-resume .resume-actions button { width: 100%; }
 .tag { font-size: 12px; padding: 2px 10px; border-radius: 999px; background: var(--primary-soft); color: var(--primary); font-weight: 600; }
 .quiz-prompt {
   text-align: center;

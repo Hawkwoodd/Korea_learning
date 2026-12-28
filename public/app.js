@@ -4,6 +4,7 @@ const state = {
   pass: sessionStorage.getItem('ko_pass') || '',
   tab: 'quiz',
   quiz: null,
+  resume: null,
   lookup: null,
   grammarLookup: null,
   wordsAll: [],
@@ -121,7 +122,7 @@ async function refreshDue() {
 }
 
 const TAB_LOADERS = {
-  quiz: () => loadQuizOverview(),
+  quiz: () => { loadQuizOverview(); loadResumeState(); },
   lookup: () => {},
   words: () => loadWords(),
   essay: () => loadEssays(),
@@ -139,21 +140,94 @@ function switchTab(name) {
 
 // ---------- 复习 ----------
 
+const SCOPE_LABEL = { due: '今天到期', wrong: '错过的词', new: '新词', all: '全部单词', hard: '难词' };
+const MODE_LABEL = { zh2ko: '看中文写韩语', ko2zh: '看韩语想中文', mixed: '混合' };
+
+async function loadResumeState() {
+  try {
+    const data = await api('/api/quiz-state');
+    state.resume = data.state || null;
+  } catch {
+    state.resume = null;
+  }
+  renderResume();
+}
+
+function renderResume() {
+  const box = $('#quiz-resume');
+  if (!box) return;
+  const s = state.resume;
+  if (!s || !s.items || !s.items.length) {
+    box.classList.add('hidden');
+    box.innerHTML = '';
+    return;
+  }
+  box.innerHTML = `<div class="resume-info"><b>上次背到一半</b><div class="muted small">${esc(SCOPE_LABEL[s.scope] || s.scope)} · ${esc(MODE_LABEL[s.mode] || s.mode)} · 还剩 ${s.items.length} 题（已完成 ${s.done}，答对 ${s.correct}）</div></div>
+    <div class="resume-actions"><button id="quiz-resume-btn" class="primary">继续背</button><button id="quiz-discard-btn" class="ghost">放弃</button></div>`;
+  box.classList.remove('hidden');
+  $('#quiz-resume-btn').onclick = () => resumeQuiz(s);
+  $('#quiz-discard-btn').onclick = async () => {
+    try { await api('/api/quiz-state', { method: 'DELETE' }); } catch (e) { toast(e.message); }
+    state.resume = null;
+    renderResume();
+  };
+}
+
+function resumeQuiz(s) {
+  state.quiz = {
+    scope: s.scope, mode: s.mode, queue: (s.items || []).slice(), done: s.done || 0, correct: s.correct || 0,
+    startedAt: Date.now(), requeued: { ...(s.requeued || {}) },
+    current: null, direction: '', shownAt: 0, answered: false, awaitingRetry: false, recorded: false,
+  };
+  $('#quiz-setup').classList.add('hidden');
+  $('#quiz-done').classList.add('hidden');
+  $('#quiz-card').classList.remove('hidden');
+  nextQuizCard();
+}
+
+// 把当前进度存到云端（D1 meta），退出或关闭页面后下次可继续
+function saveQuizState() {
+  const q = state.quiz;
+  if (!q) return Promise.resolve();
+  const queueIds = [];
+  if (q.current && !q.recorded) queueIds.push(q.current.id);
+  for (const it of q.queue) queueIds.push(it.id);
+  const st = {
+    scope: q.scope, mode: q.mode, queueIds, done: q.done, correct: q.correct,
+    startedAt: new Date(q.startedAt).toISOString(), requeued: q.requeued,
+  };
+  return api('/api/quiz-state', { method: 'PUT', body: { state: st } }).catch(() => {});
+}
+
+async function exitQuiz() {
+  const q = state.quiz;
+  if (!q) return;
+  await saveQuizState();
+  state.quiz = null;
+  $('#quiz-card').classList.add('hidden');
+  $('#quiz-setup').classList.remove('hidden');
+  loadQuizOverview();
+  loadResumeState();
+}
+
 function startQuiz() {
   const scope = $('#quiz-scope').value;
   const limit = Number($('#quiz-limit').value);
   const mode = $('#quiz-mode').value;
   const msg = $('#quiz-msg');
   msg.textContent = '加载中…';
-  api(`/api/queue?scope=${encodeURIComponent(scope)}&limit=${limit}`).then((data) => {
+  api(`/api/queue?scope=${encodeURIComponent(scope)}&limit=${limit}`).then(async (data) => {
     if (!data.items.length) {
       msg.textContent = scope === 'due' ? '今天没有到期的单词 🎉 可以换一个范围试试。' : '这个范围下没有单词。';
       return;
     }
     msg.textContent = '';
+    try { await api('/api/quiz-state', { method: 'DELETE' }); } catch { /* ignore */ }
+    state.resume = null;
     state.quiz = {
       scope, mode, queue: data.items, done: 0, correct: 0,
-      startedAt: Date.now(), requeued: {}, current: null, direction: '', shownAt: 0, answered: false,
+      startedAt: Date.now(), requeued: {}, current: null, direction: '', shownAt: 0,
+      answered: false, awaitingRetry: false, recorded: false,
     };
     $('#quiz-setup').classList.add('hidden');
     $('#quiz-done').classList.add('hidden');
@@ -199,6 +273,7 @@ function nextQuizCard() {
   q.shownAt = Date.now();
   q.answered = false;
   q.awaitingRetry = false;
+  q.recorded = false;
   $('#quiz-progress').textContent = `第 ${q.done + 1} 题（已完成 ${q.done}）`;
   $('#quiz-dir').textContent = direction === 'ko2zh' ? '韩 → 中' : '中 → 韩';
   if (direction === 'ko2zh') {
@@ -219,6 +294,7 @@ function nextQuizCard() {
   $('#quiz-rate').classList.add('hidden');
   $('#quiz-rate').innerHTML = '';
   $('#quiz-next').classList.add('hidden');
+  saveQuizState();
 }
 
 function revealQuiz() {
@@ -287,6 +363,7 @@ async function recordGrade(grade) {
   if (!q || !q.current) return;
   const item = q.current;
   const ms = Date.now() - q.shownAt;
+  q.recorded = true;
   try {
     await api('/api/review', { method: 'POST', body: { wordId: item.id, grade, ms, scope: q.scope, direction: q.direction } });
   } catch (e) { toast(e.message); }
@@ -297,6 +374,7 @@ async function recordGrade(grade) {
     q.queue.push(item);
     toast('忘了的词稍后会再考一次');
   }
+  saveQuizState();
 }
 
 async function rateQuiz(grade) {
@@ -311,13 +389,15 @@ async function finishQuiz() {
   const q = state.quiz;
   if (!q) return;
   state.quiz = null;
+  state.resume = null;
+  api('/api/quiz-state', { method: 'DELETE' }).catch(() => {});
   const seconds = Math.round((Date.now() - q.startedAt) / 1000);
   $('#quiz-card').classList.add('hidden');
   const pct = q.done ? Math.round((q.correct / q.done) * 100) : 0;
   const done = $('#quiz-done');
   done.innerHTML = `<h3>测试完成</h3><p>作答 ${q.done} 次，正确 ${q.correct} 次（${pct}%），用时 ${fmtDuration(seconds)}</p><p class="muted small">已记录到学习统计。</p><button id="quiz-again" class="primary big">再来一组</button>`;
   done.classList.remove('hidden');
-  $('#quiz-again').onclick = () => { done.classList.add('hidden'); $('#quiz-setup').classList.remove('hidden'); loadQuizOverview(); };
+  $('#quiz-again').onclick = () => { done.classList.add('hidden'); $('#quiz-setup').classList.remove('hidden'); loadQuizOverview(); loadResumeState(); };
   if (q.done > 0) {
     try {
       await api('/api/session', { method: 'POST', body: { type: 'word_quiz', scope: q.scope, seconds, items: q.done, correct: q.correct } });
@@ -759,6 +839,7 @@ function bindEvents() {
   $('#pass-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') doLogin(); });
   document.querySelectorAll('#nav button').forEach((b) => { b.onclick = () => switchTab(b.dataset.tab); });
   $('#quiz-start').onclick = startQuiz;
+  $('#quiz-exit').onclick = exitQuiz;
   $('#quiz-reveal').onclick = revealQuiz;
   $('#quiz-next').onclick = () => nextQuizCard();
   $('#quiz-check').onclick = checkTyped;
